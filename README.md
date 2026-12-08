@@ -53,6 +53,56 @@ Analysis for the COO's office of a consumer electricals manufacturer: what moved
 **Business case (Excel)**
 ![Business case sheet](images/excel_business_case.png)
 
+## Power BI model
+
+`powerbi/orvane_coo_office.pbix` imports 11 reporting views from PostgreSQL (`rpt` schema). Every metric is defined once in SQL and the report only aggregates it, so each figure can be checked against `python src/show.py <topic>`.
+
+### Tables and relationships
+
+| Table | Type | Rows | Notes |
+|---|---|---|---|
+| Months | Dimension (DAX table from `sales_monthly`) | 12 | Month name sorted by Month start |
+| Categories | Dimension | 4 | |
+| Regions | Dimension | 4 | |
+| sales_monthly | Fact | 768 | |
+| margin_bridge_long | Fact | 1,100 | One row per bridge effect, for the waterfall (`sql/08_powerbi.sql`) |
+| plant_cost | Fact | 96 | |
+| fill_rate | Fact | 192 | |
+| days_of_stock | Fact | 192 | |
+| discount_leakage | Fact | 192 | |
+| return_rates | Fact | 744 | Linked to Months on `invoice_month` |
+| extra_freight, short_shipments | Fact | 4 each | |
+| reconciliation_summary | Fact | 12 | |
+| risk_opportunity | Unlinked | 9 | Full-year values for the register |
+
+- Fact views share three dimension tables, with **22 many-to-one, single-direction relationships**: 10 to Months, 7 to Categories and 5 to Regions.
+- "Autodetect new relationships" is switched off; every relationship was added by hand.
+- `margin_bridge_long` is deliberately not linked to Regions. Its `scope` column holds either "All" or a region name and has its own slicer.
+
+### Measures
+
+19 measures in a `_Measures` table: net sales, gross margin %, contribution margin %, freight %, units, discount above policy, plant utilisation, cost per unit vs standard, conversion variance, fill rate, extra freight, margin lost, return rate, billing vs ledger difference and the margin-bridge effects.
+
+### A measure that doubled the total
+
+My first `Bridge effect` measure returned 9,34,24,260, exactly twice the expected value. The bridge table holds each effect once for "All" and again split by region, so summing every row counted the company total twice. The fix filters to the company-wide rows:
+
+```DAX
+Bridge effect (all regions) =
+CALCULATE ( [Bridge effect], margin_bridge_long[scope] = "All" )
+```
+
+This returns 4,67,12,126, which equals March gross margin minus April's. The doubling also confirmed that the four regions add up exactly to the All total.
+
+### Pages
+
+1. **Sales & Margin:** KPI cards, gross margin % and net sales by category, and a channel table (gross margin, freight, contribution margin) with a CM % gradient.
+2. **Margin Bridge:** single-select month, category and scope slicers and a waterfall chart. The all-months matrix and the discount chart are excluded from the month slicer with Edit interactions.
+3. **Plants & Supply Chain:** utilisation matrix, cost vs standard for the selected line, North freight and margin lost, fill rate (values below 1 coloured by a rule) and the WH006 return rate by plant.
+4. **Risks & Reconciliation:** the risk and opportunity register, and billing vs ledger by month with the December–January cut-off shown in red.
+
+A **Checks** matrix matches the SQL for every headline figure, for example net sales 25,90,55,95,950, gross margin 25.5%, contribution margin 24.2%, units 63,23,351, fill rate 99.8% and billing vs ledger 0 for the full year. The monthly refresh SOP (`docs/sop_monthly_refresh.md`) requires this check to pass before the report is sent.
+
 ## How it works
 
 ```
