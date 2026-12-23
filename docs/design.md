@@ -74,6 +74,10 @@ The COO's office wants a reliable view of sales and margin, an explanation of wh
 | **Return rate** | Credit-note quantity ÷ invoiced quantity |
 | **Fill rate** | Quantity invoiced ÷ quantity ordered (short shipments lower it) |
 | **Days of stock** | Closing stock ÷ average daily sales |
+| **Stock on hand (SOH) value** | Month-end closing quantity × standard cost of that month |
+| **Inventory turnover** | Cost of goods sold for the year ÷ average month-end stock value |
+| **Days in inventory** | 365 ÷ inventory turnover |
+| **Stock cover (weeks)** | SOH ÷ average weekly sales over the last 3 months; under 1 week = low cover |
 | **Freight per unit** | Freight cost ÷ units shipped, by plant–warehouse lane |
 
 Every metric is defined once in SQL views and reused by Excel and Power BI.

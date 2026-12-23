@@ -14,6 +14,7 @@ Analysis for the COO's office of a consumer electricals manufacturer: what moved
 | Discounts | East distributors got discounts above the 12% policy in Oct–Dec; 20 accounts took 57% of it | ₹5.19 crore |
 | Plants | Baddi stabiliser line STB-L1 was down 21 days in November: ₹4,143 per unit against a standard of ₹2,107 | 97% over standard |
 | Supply chain | Haridwar could not meet North water heater demand in winter: 15,812 units not shipped and extra freight from Hosur | ₹4.22 crore margin + ₹1.09 crore freight |
+| Inventory | Stock turned 18.65 times a year overall and 17.6 to 18.4 times in every other region and category, but North water heaters turned 28.65 times (12.7 days in inventory): the same shortfall seen from the stock side. 13 of the 14 product-months with under one week of stock cover were North water heaters, October to January | 12.7 vs about 20 days in inventory |
 | Channels | E-commerce has a 28.0% gross margin but 5.5% goes on freight, leaving the lowest contribution (22.5%) | ₹0.64 crore per point of freight |
 | Quality | Water heater WH006 from Hosur: 6.9% of January and 5.3% of February invoices returned (normal 0.8%) | ₹0.98 crore returned |
 | Competition | West premium fan share halved (18% → 9%) from August; sales field notes about cheaper competitor BLDC fans rose from about 20% to 54% of West notes | ₹2.6 crore margin |
@@ -28,11 +29,12 @@ Analysis for the COO's office of a consumer electricals manufacturer: what moved
 | Leadership deck (8 slides) | [`deck/orvane_fy26_leadership_review.pdf`](deck/orvane_fy26_leadership_review.pdf) (.pptx alongside) | PowerPoint |
 | Dashboard: sales & margin, margin bridge, plants & supply chain, risks & reconciliation | `powerbi/orvane_coo_office.pbix` | Power BI |
 | Business case and copper what-if (live formulas, yellow assumption cells) | `excel/business_case.xlsx` | Excel |
+| Inventory health: stock on hand value, inventory turnover and weeks of stock cover, recalculated in pandas and NumPy | `reporting/inventory_turnover.csv`, `reporting/stock_cover.csv` | SQL + Python (NumPy) |
 | Monthly review packs, built only after billing reconciles to the ledger | `reviews/review_pack_<month>.xlsx` | Python + Excel |
 | Ad hoc log: 10 COO-office questions, each with query, result and answer | [`docs/adhoc_log.md`](docs/adhoc_log.md) | SQL |
 | Market brief: Orvane against Polycab, Havells, V-Guard and Crompton FY26 results, with sources | [`docs/market_brief.md`](docs/market_brief.md) | Public filings and earnings calls |
 | Design, metric definitions, planted problems | [`docs/design.md`](docs/design.md) | |
-| Data dictionary (46 tables and views) | [`docs/data_dictionary.md`](docs/data_dictionary.md) | Generated from the database |
+| Data dictionary (49 tables and views) | [`docs/data_dictionary.md`](docs/data_dictionary.md) | Generated from the database |
 | Monthly refresh SOP | [`docs/sop_monthly_refresh.md`](docs/sop_monthly_refresh.md) | |
 | Templates: inputs register, analysis request, business case, deck | `templates/` | Excel, Markdown |
 
@@ -115,7 +117,8 @@ data/raw (SAP-style extracts, with errors)  →  src/clean_data.py (5 rules, eac
 - **Margin bridge:** each month's change in gross margin split into volume, mix, price, cost and returns. The five add up exactly to the change.
 - **Reconciliation:** billing is matched to ledger revenue every month. The review pack script stops if a difference is not explained by a cut-off.
 - **Field notes:** 1,200 sales visit notes were tagged into 7 themes with a local language model (qwen3:4b via Ollama). Accuracy: 99.2% against the generator's answer key and 39 of 40 in a hand check. The notes are synthetic and cleaner than real ones, so real accuracy would be lower.
-- **Tests:** 34 pytest tests in four groups: planted findings are found, data integrity (including no line above 100% utilisation), an independent pandas recalculation that must match the SQL views, and the review pack refusing an unexplained difference.
+- **Inventory health:** stock on hand (SOH) is valued at the standard cost of its month. Turnover is COGS ÷ average month-end stock value for the year, by region and category. Stock cover is SOH ÷ average weekly sales over the last 3 months, per warehouse and product; under one week is flagged as low cover. `sql/10_inventory_health.sql` defines the views, and `src/inventory_health.py` calculates the same figures from the cleaned files with pandas and NumPy (a cumulative sum for the rolling 3-month sales), without the database.
+- **Tests:** 38 pytest tests in five groups: planted findings are found, data integrity (including no line above 100% utilisation), an independent pandas recalculation that must match the SQL views, the review pack refusing an unexplained difference, and the inventory health script matching the SQL views.
 
 ## How to run it
 
@@ -127,6 +130,7 @@ python src/generate_data.py                      # writes data/raw and the answe
 python src/clean_data.py                         # writes data/clean and the cleaning log
 python src/load_data.py --port 5432              # creates database orvane, loads tables, builds views
 python -m pytest -s -v tests --port 5432
+python src/inventory_health.py                   # turnover and stock cover, writes reporting/
 python src/show.py margin --port 5432            # topics: sales, margin, bridge, plants, supply, recon, register, notes
 python src/build_review_pack.py --month 2026-01 --port 5432
 python src/export_reporting.py --port 5432 && python src/build_business_case.py

@@ -337,6 +337,18 @@ Invoiced quantity ÷ ordered quantity by month, region and category.
 | `shipped` | bigint |  |
 | `fill_rate_pct` | numeric | Invoiced ÷ ordered × 100 |
 
+### `rpt.inventory_turnover` (view)
+Inventory turnover for the year by region and category: COGS ÷ average month-end stock value.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `region` | text | North, South, East or West |
+| `category` | text | Fans, Wires, Water heaters or Stabilisers |
+| `cogs` | numeric |  |
+| `avg_stock_value` | numeric | Average of the 12 month-end stock values |
+| `turnover` | numeric | COGS ÷ average stock value (times a year) |
+| `days_in_inventory` | numeric | 365 ÷ turnover |
+
 ### `rpt.lane_freight` (view)
 Freight per unit by month, plant-to-warehouse lane and category.
 
@@ -571,6 +583,35 @@ Units ordered but not shipped, with the sales and margin lost.
 | `units_short` | bigint |  |
 | `sales_lost` | numeric |  |
 | `margin_lost` | numeric |  |
+
+### `rpt.stock_cover` (view)
+Weeks of stock cover per warehouse, product and month: SOH ÷ average weekly sales over the last 3 months.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `month` | text | Calendar month, text YYYY-MM |
+| `warehouse` | text | WN Gurugram, WS Bengaluru, WE Kolkata, WW Bhiwandi |
+| `region` | text | North, South, East or West |
+| `material` | text | Product code (ref.materials) |
+| `category` | text | Fans, Wires, Water heaters or Stabilisers |
+| `soh_units` | integer | Stock on hand: month-end closing quantity |
+| `units_3m` | numeric | Units invoiced in this month and the two before |
+| `avg_weekly_sales` | numeric | units_3m ÷ weeks in the 3 months |
+| `cover_weeks` | numeric | SOH ÷ average weekly sales; NULL if nothing sold |
+
+### `rpt.stock_value` (view)
+Month-end stock on hand (SOH) per warehouse and product, valued at that month's standard cost.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `month` | text | Calendar month, text YYYY-MM |
+| `warehouse` | text | WN Gurugram, WS Bengaluru, WE Kolkata, WW Bhiwandi |
+| `region` | text | North, South, East or West |
+| `material` | text | Product code (ref.materials) |
+| `category` | text | Fans, Wires, Water heaters or Stabilisers |
+| `soh_units` | integer | Stock on hand: month-end closing quantity |
+| `standard_cost` | numeric(12,2) |  |
+| `soh_value` | numeric | SOH × standard cost of the month |
 
 ### `rpt.west_competitor_signal` (view)
 West: share of field notes about competitor pricing vs premium share of fan units, by month.
