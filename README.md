@@ -27,7 +27,7 @@ Analysis for the COO's office of a consumer electricals manufacturer: what moved
 | Output | File | Built with |
 |---|---|---|
 | Leadership deck (8 slides) | [`deck/orvane_fy26_leadership_review.pdf`](deck/orvane_fy26_leadership_review.pdf) (.pptx alongside) | PowerPoint |
-| Dashboard: sales & margin, margin bridge, plants & supply chain, risks & reconciliation | `powerbi/orvane_coo_office.pbix` | Power BI |
+| Dashboard: sales & margin, margin bridge, plants & supply chain, risks & reconciliation, inventory | `powerbi/orvane_coo_office.pbix` | Power BI |
 | Business case and copper what-if (live formulas, yellow assumption cells) | `excel/business_case.xlsx` | Excel |
 | Inventory health: stock on hand value, inventory turnover and weeks of stock cover, recalculated in pandas and NumPy | `reporting/inventory_turnover.csv`, `reporting/stock_cover.csv` | SQL + Python (NumPy) |
 | Monthly review packs, built only after billing reconciles to the ledger | `reviews/review_pack_<month>.xlsx` | Python + Excel |
@@ -52,12 +52,15 @@ Analysis for the COO's office of a consumer electricals manufacturer: what moved
 **Risks & Reconciliation**
 ![Risks and reconciliation page](images/powerbi_risks_recon.png)
 
+**Inventory** (North water heaters: 28.65 turns a year, 13 of the 14 low-cover product-months)
+![Inventory page](images/powerbi_inventory.png)
+
 **Business case (Excel)**
 ![Business case sheet](images/excel_business_case.png)
 
 ## Power BI model
 
-`powerbi/orvane_coo_office.pbix` imports 11 reporting views from PostgreSQL (`rpt` schema). Every metric is defined once in SQL and the report only aggregates it, so each figure can be checked against `python src/show.py <topic>`.
+`powerbi/orvane_coo_office.pbix` imports 13 reporting views from PostgreSQL (`rpt` schema). Every metric is defined once in SQL and the report only aggregates it, so each figure can be checked against `python src/show.py <topic>`.
 
 ### Tables and relationships
 
@@ -76,14 +79,16 @@ Analysis for the COO's office of a consumer electricals manufacturer: what moved
 | extra_freight, short_shipments | Fact | 4 each | |
 | reconciliation_summary | Fact | 12 | |
 | risk_opportunity | Unlinked | 9 | Full-year values for the register |
+| inventory_turnover | Fact | 16 | One row per region and category for the year |
+| stock_cover | Fact | 2,080 | One row per warehouse, product and month (June to March) |
 
-- Fact views share three dimension tables, with **22 many-to-one, single-direction relationships**: 10 to Months, 7 to Categories and 5 to Regions.
+- Fact views share three dimension tables, with **27 many-to-one, single-direction relationships**: 11 to Months, 9 to Categories and 7 to Regions.
 - "Autodetect new relationships" is switched off; every relationship was added by hand.
 - `margin_bridge_long` is deliberately not linked to Regions. Its `scope` column holds either "All" or a region name and has its own slicer.
 
 ### Measures
 
-19 measures in a `_Measures` table: net sales, gross margin %, contribution margin %, freight %, units, discount above policy, plant utilisation, cost per unit vs standard, conversion variance, fill rate, extra freight, margin lost, return rate, billing vs ledger difference and the margin-bridge effects.
+19 measures in a `_Measures` table: net sales, gross margin %, contribution margin %, freight %, units, discount above policy, plant utilisation, cost per unit vs standard, conversion variance, fill rate, extra freight, margin lost, return rate, billing vs ledger difference and the margin-bridge effects. Four inventory measures were added later: inventory turnover (COGS ÷ average stock value), days in inventory, stock cover in weeks (SOH ÷ average weekly sales, weighted, not an average of averages) and low-cover product-months (cover under 1 week).
 
 ### A measure that doubled the total
 
@@ -102,8 +107,27 @@ This returns 4,67,12,126, which equals March gross margin minus April's. The dou
 2. **Margin Bridge:** single-select month, category and scope slicers and a waterfall chart. The all-months matrix and the discount chart are excluded from the month slicer with Edit interactions.
 3. **Plants & Supply Chain:** utilisation matrix, cost vs standard for the selected line, North freight and margin lost, fill rate (values below 1 coloured by a rule) and the WH006 return rate by plant.
 4. **Risks & Reconciliation:** the risk and opportunity register, and billing vs ledger by month with the December–January cut-off shown in red.
+5. **Inventory:** turnover, days in inventory and low-cover count cards, a turnover matrix by region and category with a gradient, stock cover by month and category, the products under one week of cover, and a region slicer.
 
-A **Checks** matrix matches the SQL for every headline figure, for example net sales 25,90,55,95,950, gross margin 25.5%, contribution margin 24.2%, units 63,23,351, fill rate 99.8% and billing vs ledger 0 for the full year. The monthly refresh SOP (`docs/sop_monthly_refresh.md`) requires this check to pass before the report is sent.
+A **Checks** matrix matches the SQL for every headline figure, for example net sales 25,90,55,95,950, gross margin 25.5%, contribution margin 24.2%, units 63,23,351, fill rate 99.8%, billing vs ledger 0, inventory turnover 18.65, days in inventory 19.6, stock cover 2.8 weeks and 14 low-cover product-months for the full year. The monthly refresh SOP (`docs/sop_monthly_refresh.md`) requires this check to pass before the report is sent.
+
+### Report performance
+
+Checked with Power BI Performance Analyzer, by refreshing the visuals on every page straight after opening the file. Exports: `powerbi/perf_before.json` (before the Inventory page) and `powerbi/perf_after.json`.
+
+| Page | Visuals | Page ready, before | Page ready, after | Slowest DAX query, after |
+|---|---|---|---|---|
+| Checks | 1 | 0.29 s | 0.09 s | 20 ms |
+| Sales & Margin | 11 | 0.41 s | 0.42 s | 22 ms |
+| Margin Bridge | 8 | 0.28 s | 0.28 s | 21 ms |
+| Plants & Supply Chain | 7 | 0.43 s | 0.50 s | 28 ms |
+| Risks & Reconciliation | 5 | 0.23 s | 0.23 s | 13 ms |
+| Inventory (new) | 6 | — | 0.30 s | 17 ms |
+
+- Every page is ready in about half a second; the new Inventory page added no noticeable load.
+- Most of each visual's time is drawing, not calculating: DAX queries take under 30 ms. The model stays small because every metric is calculated once in the SQL views and the report only aggregates it, and all relationships are single-direction.
+- The Checks page fell from 164 ms to 20 ms of DAX time because in the first run it was the first query after the file was opened, before anything was cached. Nothing was changed to cause it. Plants & Supply Chain moving from 0.43 s to 0.50 s is run-to-run variation.
+- Merging the four KPI cards on Sales & Margin into one visual was considered and not done: the page already loads in 0.4 s, so the saving would not be worth the risk to its formatting.
 
 ## How it works
 
